@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gái Đẹp Casino Mobile</title>
+    <style>
+        :root { --gold: #ffcc00; --red: #ff3333; --bg: #0d0d0d; }
+        body { background: var(--bg); color: white; font-family: sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; user-select: none; touch-action: manipulation; }
+        
+        .header { background: #000; width: 100%; padding: 15px 0; text-align: center; border-bottom: 2px solid var(--gold); }
+        .balance { font-size: 24px; color: var(--gold); font-weight: bold; }
+
+        .table { margin-top: 20px; display: flex; flex-direction: column; align-items: center; width: 95%; background: radial-gradient(circle, #1a2a3a, #000); padding: 20px 10px; border-radius: 30px; border: 3px solid #444; }
+        
+        .bet-row { display: flex; justify-content: space-around; width: 100%; margin-bottom: 20px; }
+        .side { text-align: center; width: 40%; }
+        .side-title { font-size: 35px; font-weight: 900; }
+        .tai { color: var(--red); } .xiu { color: #fff; }
+        .bet-status { background: rgba(0,0,0,0.6); border: 1px solid var(--gold); padding: 5px; border-radius: 8px; font-size: 16px; margin-top: 5px; }
+
+        .bowl-wrap { position: relative; width: 200px; height: 200px; background: #111; border-radius: 50%; border: 8px solid #5d3a1a; display: flex; align-items: center; justify-content: center; margin: 20px 0; }
+        .dice-wrap { display: flex; gap: 8px; }
+        .dice { width: 45px; height: 45px; background: white; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: black; font-size: 35px; }
+        
+        #bowl { 
+            position: absolute; top: -5px; left: -5px; width: 210px; height: 210px; 
+            background: radial-gradient(circle, #ddd, #666); border-radius: 50%; 
+            z-index: 10; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #222;
+        }
+
+        .chips-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 10px; width: 100%; box-sizing: border-box; }
+        .chip { height: 50px; border-radius: 50%; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; cursor: pointer; color: #fff; }
+        .c1k { background: #3498db; } .c10k { background: #2ecc71; } .c1m { background: #1abc9c; } .c50m { background: #000; color: gold; border-color: gold; }
+
+        .btn-main { background: linear-gradient(to bottom, #ffd700, #b8860b); border: none; padding: 15px 50px; border-radius: 30px; font-weight: bold; font-size: 18px; margin-top: 15px; }
+        
+        #win-anim { position: fixed; top: 40%; font-size: 50px; color: var(--gold); font-weight: bold; opacity: 0; pointer-events: none; z-index: 100; text-shadow: 0 0 10px #000; }
+        .fly { animation: fly 1.5s forwards; }
+        @keyframes fly { 0% { opacity:0; transform: translateY(0); } 50% { opacity:1; } 100% { opacity:0; transform: translateY(-100px); } }
+        .shaking { animation: shake 0.1s infinite; }
+        @keyframes shake { 0% { transform: translate(2px,2px); } 50% { transform: translate(-2px,-2px); } 100% { transform: translate(2px,2px); } }
+    </style>
+</head>
+<body>
+
+<audio id="s-shake" src="https://www.soundjay.com/misc/sounds/dice-shake-1.mp3"></audio>
+<audio id="s-win" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<div class="header"><div class="balance">💰 <span id="balance">1,000,000</span></div></div>
+<div id="win-anim">+0</div>
+
+<div class="table">
+    <div class="bet-row">
+        <div class="side" onclick="selectSide('xiu')">
+            <div class="side-title xiu" id="t-xiu">XỈU</div>
+            <div class="bet-status" id="b-xiu">0</div>
+        </div>
+        <div class="side" onclick="selectSide('tai')">
+            <div class="side-title tai" id="t-tai">TÀI</div>
+            <div class="bet-status" id="b-tai">0</div>
+        </div>
+    </div>
+
+    <div class="bowl-wrap">
+        <div id="bowl">ẤN LẮC</div>
+        <div class="dice-wrap">
+            <div class="dice" id="d1">⚀</div>
+            <div class="dice" id="d2">⚁</div>
+            <div class="dice" id="d3">⚂</div>
+        </div>
+    </div>
+
+    <div class="chips-container" id="chips">
+        </div>
+</div>
+
+<button class="btn-main" onclick="shakeGame()">LẮC XÍ NGẦU</button>
+
+<script>
+    let balance = 1000000, currentBet = 0, chosenSide = null, state = 'wait';
+    const diceIcons = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+    const amounts = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 50000000];
+
+    // Tạo các nút tiền
+    const chipBox = document.getElementById('chips');
+    amounts.forEach(amt => {
+        let div = document.createElement('div');
+        div.className = 'chip c10k';
+        div.innerText = amt >= 1000000 ? (amt/1000000)+'M' : (amt/1000)+'K';
+        div.onclick = () => { if(state==='wait' && balance>=amt) { currentBet+=amt; balance-=amt; updateUI(); } };
+        chipBox.appendChild(div);
+    });
+
+    function selectSide(s) { if(state==='wait') { chosenSide = s; updateUI(); } }
+    function updateUI() {
+        document.getElementById('balance').innerText = balance.toLocaleString();
+        document.getElementById('b-tai').innerText = (chosenSide==='tai' ? currentBet.toLocaleString() : "0");
+        document.getElementById('b-xiu').innerText = (chosenSide==='xiu' ? currentBet.toLocaleString() : "0");
+    }
+
+    function shakeGame() {
+        if(state!=='wait' || currentBet===0 || !chosenSide) return;
+        state = 'shake';
+        document.getElementById('s-shake').play();
+        const bowl = document.getElementById('bowl');
+        bowl.classList.add('shaking'); bowl.innerText = "ĐANG LẮC...";
+        
+        setTimeout(() => {
+            bowl.classList.remove('shaking'); bowl.innerText = "NẶN ĐI!";
+            state = 'nan';
+            let r1 = Math.floor(Math.random()*6)+1, r2 = Math.floor(Math.random()*6)+1, r3 = Math.floor(Math.random()*6)+1;
+            window.final = (r1+r2+r3) >= 11 ? 'tai' : 'xiu';
+            window.winAmt = currentBet * 1.95;
+            document.getElementById('d1').innerText = diceIcons[r1];
+            document.getElementById('d2').innerText = diceIcons[r2];
+            document.getElementById('d3').innerText = diceIcons[r3];
+        }, 1200);
+    }
+
+    // XỬ LÝ CẢM ỨNG (TOUCH) ĐỂ NẶN TRÊN ĐIỆN THOẠI
+    const bowl = document.getElementById('bowl');
+    let startX, startY;
+
+    const start = (e) => { if(state==='nan') { startX = e.touches[0].clientX; startY = e.touches[0].clientY; } };
+    const move = (e) => {
+        if(state!=='nan') return;
+        let dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
+        bowl.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx/5}deg)`;
+        if(Math.abs(dx)>120 || Math.abs(dy)>120) reveal();
+    };
+
+    bowl.addEventListener('touchstart', start);
+    bowl.addEventListener('touchmove', move);
+
+    function reveal() {
+        state = 'end'; bowl.style.display = 'none';
+        if(chosenSide === window.final) {
+            document.getElementById('s-win').play();
+            let anim = document.getElementById('win-anim');
+            anim.innerText = "+" + window.winAmt.toLocaleString();
+            anim.classList.add('fly');
+            balance += window.winAmt;
+        }
+        setTimeout(reset, 3000);
+    }
+
+    function reset() {
+        bowl.style.display = 'flex'; bowl.style.transform = 'translate(0,0)';
+        bowl.innerText = 'ẤN LẮC'; state = 'wait'; currentBet = 0; chosenSide = null;
+        document.getElementById('win-anim').classList.remove('fly');
+        updateUI();
+    }
+</script>
+</body>
+</html>
